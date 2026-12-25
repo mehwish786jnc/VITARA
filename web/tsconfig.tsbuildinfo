@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/grocery.tsx","./src/components/meallist.tsx","./src/components/nutrition.tsx","./src/components/plan.tsx","./src/components/recipes.tsx","./src/components/today.tsx","./src/components/icons.tsx","./src/components/viz.tsx","./src/data/plan.ts","./src/data/recipes.ts","./src/state/plannerstore.ts"],"version":"5.9.3"}

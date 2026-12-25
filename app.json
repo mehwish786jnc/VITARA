@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "Vitara",
+    "slug": "vitara",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "vitara",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vitara.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Vitara uses the microphone for hands-free voice conversations with your on-device health assistant. Audio is processed on your device.",
+        "NSSpeechRecognitionUsageDescription": "Vitara uses speech recognition to let you talk to your health assistant. Recognition runs on your device where supported."
+      }
+    },
+    "android": {
+      "package": "com.vitara.app",
+      "permissions": [
+        "RECORD_AUDIO",
+        "INTERNET"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#0E1116"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Vitara needs microphone access for voice conversations with your on-device assistant.",
+          "speechRecognitionPermission": "Vitara uses on-device speech recognition for hands-free use.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
