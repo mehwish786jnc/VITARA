@@ -58,6 +58,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+html, body { overflow-x: hidden; max-width: 100%; }
+img, svg, table, pre { max-width: 100%; }
 
 body {
   background: var(--bg);
@@ -365,6 +367,23 @@ output.progress-line, output.notice { display: block; }
 
 @media (max-width: 520px) {
   .grid-2, .chooser, .week-grid, .recipe-grid, .focus-row { grid-template-columns: 1fr; }
-  .card { padding: 20px; }
+  .card, .meal-card { padding: 18px; }
   .nutri-row { gap: 16px; }
+  /* food rows: let the portion/calorie facts shrink & wrap instead of overflowing */
+  .meal-line { gap: 10px; }
+  .ml-facts { flex-shrink: 1; min-width: 0; align-items: flex-end; }
+  .ml-portion { white-space: normal; text-align: right; }
+  .clay-orb { width: 40px; height: 40px; font-size: 20px; }
+  .clay-orb.orb-lg { width: 52px; height: 52px; font-size: 26px; }
+  .brand { font-size: 28px; }
+  .cal-grid { gap: 6px; }
+  .cal-num { font-size: 14px; }
+  .ing-table { font-size: 12px; }
+  .ing-table th, .ing-table td { padding: 7px 3px; }
+  .meta-grid { gap: 8px; }
+  .tabbar button { font-size: 10px; }
+}
+@media (max-width: 380px) {
+  .screen { padding: 16px 12px 28px; }
+  .meal-sum { font-size: 11px; }
 }
