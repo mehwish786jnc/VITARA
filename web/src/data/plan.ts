@@ -73,7 +73,22 @@ export function weekForDay(dayIndex: number): WeekMenu {
 
 export function dateForDay(startISO: string, dayIndex: number): Date {
   const start = new Date(startISO);
-  return new Date(start.getTime() + dayIndex * DAY_MS);
+  // Build from local Y/M/D so the day-of-month is correct in the user's timezone
+  // and month/year roll over automatically (Date normalises day overflow).
+  return new Date(start.getFullYear(), start.getMonth(), start.getDate() + dayIndex);
+}
+
+/** startISO -> "YYYY-MM-DD" in local time, for a <input type="date"> value. */
+export function toDateInputValue(startISO: string): string {
+  const d = new Date(startISO);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** "YYYY-MM-DD" from a date input -> ISO string anchored at local midnight. */
+export function dateInputToISO(value: string): string {
+  const [y, m, d] = value.split('-').map(Number);
+  return new Date(y, m - 1, d).toISOString();
 }
 
 export interface DayChoices {

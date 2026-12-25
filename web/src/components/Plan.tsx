@@ -2,10 +2,12 @@ import { useState } from 'react';
 import {
   buildDayPlan,
   dateForDay,
+  dateInputToISO,
   dayNutrition,
   PLAN_DAYS,
   PROTEIN_BY_WEEKDAY,
   roundNutrition,
+  toDateInputValue,
   WEEK_MENUS,
   WEEKDAY_NAMES,
 } from '../data/plan';
@@ -82,7 +84,7 @@ export function Plan() {
   const done = usePlanner((s) => s.done);
   const [selected, setSelected] = useState(0);
 
-  const startValue = new Date(startISO).toISOString().slice(0, 10);
+  const startValue = toDateInputValue(startISO);
 
   return (
     <main className="screen" id="main">
@@ -100,7 +102,7 @@ export function Plan() {
             type="date"
             value={startValue}
             onChange={(e) => {
-              if (e.target.value) setStartDate(new Date(e.target.value).toISOString());
+              if (e.target.value) setStartDate(dateInputToISO(e.target.value));
             }}
           />
         </label>
@@ -132,10 +134,10 @@ export function Plan() {
               className={`cal-cell${selected === d ? ' sel' : ''}${allDone ? ' complete' : ''}`}
               onClick={() => setSelected(d)}
               aria-pressed={selected === d}
-              aria-label={`Day ${d + 1}, ${WEEKDAY_NAMES[wd]}, protein ${protein.name}, ${slotsDone} of ${SLOTS.length} meals done`}
+              aria-label={`${WEEKDAY_NAMES[wd]} ${date.getDate()} ${date.toLocaleDateString(undefined, { month: 'short' })} (day ${d + 1}), protein ${protein.name}, ${slotsDone} of ${SLOTS.length} meals done`}
             >
               <span className="cal-dow">{WEEKDAY_NAMES[wd]}</span>
-              <span className="cal-num">{d + 1}</span>
+              <span className="cal-num">{date.getDate()}</span>
               <span className="cal-emoji" aria-hidden="true">{protein.emoji}</span>
               {slotsDone > 0 && <span className="cal-dot" aria-hidden="true">{allDone ? '✓' : slotsDone}</span>}
             </button>
