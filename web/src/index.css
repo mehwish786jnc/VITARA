@@ -96,14 +96,15 @@ output.progress-line, output.notice { display: block; }
 @keyframes clay-float-slow { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-30px) rotate(5deg); } }
 @keyframes clay-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.03); } }
 
-/* ===================== Full-screen shell ===================== */
+/* ===================== Full-screen shell (mobile-first) ===================== */
 .app {}
 .shell { display: flex; min-height: 100vh; }
 
 .sidebar {
   position: sticky; top: 0; align-self: flex-start;
   width: 264px; height: 100vh; flex-shrink: 0;
-  display: flex; flex-direction: column; padding: 24px 18px; gap: 6px;
+  display: none; /* hidden by default (mobile); shown on desktop below */
+  flex-direction: column; padding: 24px 18px; gap: 6px;
 }
 .side-brand { display: flex; gap: 12px; align-items: center; padding: 8px 10px 20px; }
 .side-logo {
@@ -129,7 +130,7 @@ output.progress-line, output.notice { display: block; }
 .content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .tabbar {
-  position: sticky; bottom: 0; display: none; z-index: 5;
+  position: sticky; bottom: 0; display: flex; z-index: 5; /* shown by default (mobile) */
   background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(16px);
   border-top: 1px solid var(--border);
   box-shadow: 0 -8px 24px rgba(124, 58, 237, 0.08);
@@ -138,20 +139,21 @@ output.progress-line, output.notice { display: block; }
 .tabbar button.active { color: var(--accent-strong); }
 .tabbar .tabicon { display: flex; align-items: center; justify-content: center; margin-bottom: 3px; }
 
-.screen { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 36px 40px 56px; }
+.screen { flex: 1; width: 100%; max-width: 820px; margin: 0 auto; padding: 22px 18px 34px; }
 
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; }
-.dash-grid { display: grid; grid-template-columns: 1fr 370px; gap: 26px; align-items: start; }
+/* single column by default; two-column dashboard only on real desktops */
+.dash-grid { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
 .dash-main { min-width: 0; }
-.dash-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 24px; }
+.dash-side { display: flex; flex-direction: column; gap: 16px; }
 .ring-wrap { display: flex; justify-content: center; margin-bottom: 18px; }
 
-@media (max-width: 940px) {
-  .sidebar { display: none; }
-  .tabbar { display: flex; }
-  .screen { max-width: 820px; padding: 22px 18px 34px; }
-  .dash-grid { grid-template-columns: 1fr; }
-  .dash-side { position: static; }
+@media (min-width: 941px) {
+  .sidebar { display: flex; }
+  .tabbar { display: none; }
+  .screen { max-width: 1180px; padding: 36px 40px 56px; }
+  .dash-grid { grid-template-columns: 1fr 370px; gap: 26px; }
+  .dash-side { position: sticky; top: 24px; }
 }
 
 /* ===================== Typography ===================== */
