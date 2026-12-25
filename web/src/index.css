@@ -98,7 +98,7 @@ output.progress-line, output.notice { display: block; }
 
 /* ===================== Full-screen shell (mobile-first) ===================== */
 .app {}
-.shell { display: flex; min-height: 100vh; }
+.shell { display: flex; flex-direction: column; min-height: 100vh; }
 
 .sidebar {
   position: sticky; top: 0; align-self: flex-start;
@@ -149,6 +149,7 @@ output.progress-line, output.notice { display: block; }
 .ring-wrap { display: flex; justify-content: center; margin-bottom: 18px; }
 
 @media (min-width: 941px) {
+  .shell { flex-direction: row; }
   .sidebar { display: flex; }
   .tabbar { display: none; }
   .screen { max-width: 1180px; padding: 36px 40px 56px; }
@@ -371,10 +372,12 @@ output.progress-line, output.notice { display: block; }
   .grid-2, .chooser, .week-grid, .recipe-grid, .focus-row { grid-template-columns: 1fr; }
   .card, .meal-card { padding: 18px; }
   .nutri-row { gap: 16px; }
-  /* food rows: let the portion/calorie facts shrink & wrap instead of overflowing */
-  .meal-line { gap: 10px; }
-  .ml-facts { flex-shrink: 1; min-width: 0; align-items: flex-end; }
-  .ml-portion { white-space: normal; text-align: right; }
+  /* food rows: drop the portion/calorie facts onto their own line so nothing overlaps or overflows */
+  .meal-line { flex-wrap: wrap; gap: 6px 12px; }
+  .ml-facts { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; align-items: center;
+    justify-content: flex-start; gap: 6px 14px; text-align: left; padding-left: 52px; }
+  .ml-portion { white-space: normal; text-align: left; }
+  .ml-kcal, .ml-protein { white-space: nowrap; }
   .clay-orb { width: 40px; height: 40px; font-size: 20px; }
   .clay-orb.orb-lg { width: 52px; height: 52px; font-size: 26px; }
   .brand { font-size: 28px; }
