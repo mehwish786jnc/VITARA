@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import {
+  addMonths,
   buildDayPlan,
-  dateForDay,
-  dateInputToISO,
+  dateKey,
   dayNutrition,
-  PLAN_DAYS,
+  isSameDay,
+  monthAnchor,
+  monthDates,
   PROTEIN_BY_WEEKDAY,
   roundNutrition,
-  toDateInputValue,
   WEEK_MENUS,
-  WEEKDAY_NAMES,
 } from '../data/plan';
 import { getRecipe, SNACK_FRUIT_OPTIONS } from '../data/recipes';
 import { type MealSlot, resolveChoices, usePlanner } from '../state/plannerStore';
@@ -23,16 +23,19 @@ const SLOTS: { slot: MealSlot; title: string }[] = [
   { slot: 'dinner', title: 'Dinner' },
 ];
 
-function DayDetail({ dayIndex }: { dayIndex: number }) {
-  const startISO = usePlanner((s) => s.startISO);
+// Monday-first weekday header for the calendar grid.
+const HEAD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function DayDetail({ date }: { readonly date: Date }) {
   const choicesMap = usePlanner((s) => s.choices);
   const done = usePlanner((s) => s.done);
   const setLocation = usePlanner((s) => s.setLocation);
   const setFruit = usePlanner((s) => s.setFruit);
   const toggleDone = usePlanner((s) => s.toggleDone);
 
-  const choices = resolveChoices(choicesMap[dayIndex], dayIndex, startISO);
-  const plan = buildDayPlan(dayIndex, startISO, choices);
+  const key = dateKey(date);
+  const choices = resolveChoices(choicesMap[key], date);
+  const plan = buildDayPlan(date, choices);
   const nut = roundNutrition(dayNutrition(plan).total);
   const mealsBySlot: Record<MealSlot, typeof plan.lunch> = {
     breakfast: [plan.breakfast],
@@ -42,31 +45,31 @@ function DayDetail({ dayIndex }: { dayIndex: number }) {
   };
 
   return (
-    <section className="card day-detail" aria-label={`Day ${dayIndex + 1} detail`}>
+    <section className="card day-detail" aria-label={`${plan.date.toDateString()} detail`}>
       <div className="day-detail-head">
         <h3 className="card-title">
-          Day {dayIndex + 1} · {plan.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
+          {plan.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
         </h3>
         <span className="pill">{nut.calories} kcal · {nut.protein} g protein</span>
       </div>
 
-      <LocationToggle location={choices.location} onChange={(l) => setLocation(dayIndex, l)} />
+      <LocationToggle location={choices.location} onChange={(l) => setLocation(key, l)} />
       {choices.location === 'home' && (
         <label className="field" style={{ marginTop: 10 }}>
           <span className="field-label">Evening fruit</span>
-          <select className="input" value={choices.fruitId} onChange={(e) => setFruit(dayIndex, e.target.value)}>
+          <select className="input" value={choices.fruitId} onChange={(e) => setFruit(key, e.target.value)}>
             {SNACK_FRUIT_OPTIONS.map((id) => <option key={id} value={id}>{getRecipe(id).name}</option>)}
           </select>
         </label>
       )}
 
       {SLOTS.map(({ slot, title }) => {
-        const isDone = done[`${dayIndex}:${slot}`] ?? false;
+        const isDone = done[`${key}:${slot}`] ?? false;
         return (
           <div key={slot} className={`slot${isDone ? ' slot-done' : ''}`}>
             <div className="slot-head">
               <h4 className="slot-title">{title}</h4>
-              <button className={`done-btn sm${isDone ? ' on' : ''}`} aria-pressed={isDone} onClick={() => toggleDone(dayIndex, slot)}>
+              <button className={`done-btn sm${isDone ? ' on' : ''}`} aria-pressed={isDone} onClick={() => toggleDone(key, slot)}>
                 {isDone ? '✓' : 'Done'}
               </button>
             </div>
@@ -79,37 +82,65 @@ function DayDetail({ dayIndex }: { dayIndex: number }) {
 }
 
 export function Plan() {
-  const startISO = usePlanner((s) => s.startISO);
-  const setStartDate = usePlanner((s) => s.setStartDate);
   const done = usePlanner((s) => s.done);
-  const [selected, setSelected] = useState(0);
+  const today = new Date();
+  const [anchor, setAnchor] = useState(() => monthAnchor());
+  const [selected, setSelected] = useState<Date>(() => new Date());
 
-  const startValue = toDateInputValue(startISO);
+  const dates = monthDates(anchor);
+  const monthLabel = anchor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  // Leading blank cells so day 1 sits under its real weekday (Monday-first grid).
+  const leadBlanks = (anchor.getDay() + 6) % 7;
+
+  const goMonth = (delta: number) => {
+    const next = addMonths(anchor, delta);
+    setAnchor(next);
+    const isCurrent = next.getFullYear() === today.getFullYear() && next.getMonth() === today.getMonth();
+    setSelected(isCurrent ? new Date() : new Date(next.getFullYear(), next.getMonth(), 1));
+  };
 
   return (
     <main className="screen" id="main">
       <header>
-        <h1 className="brand">30-Day Plan</h1>
-        <p className="tagline">Oil-free · one dal &amp; one vegetable per week · fixed protein schedule</p>
+        <h1 className="brand">Meal Plan</h1>
+        <p className="tagline">Oil-free · one dal &amp; one vegetable per week · fixed protein by weekday</p>
       </header>
 
-      <section className="card" aria-labelledby="startlbl">
-        <h2 id="startlbl" className="card-title">Plan start date</h2>
-        <label className="field">
-          <span className="field-label">Day 1 of the plan</span>
-          <input
-            className="input"
-            type="date"
-            value={startValue}
-            onChange={(e) => {
-              if (e.target.value) setStartDate(dateInputToISO(e.target.value));
-            }}
-          />
-        </label>
-        <p className="sub">Weekdays default to office breakfasts, weekends to home — change any day below.</p>
-      </section>
+      <div className="cal-nav">
+        <button className="cal-nav-btn" onClick={() => goMonth(-1)} aria-label="Previous month">‹</button>
+        <h2 className="cal-month">{monthLabel}</h2>
+        <button className="cal-nav-btn" onClick={() => goMonth(1)} aria-label="Next month">›</button>
+      </div>
 
-      <h2 className="section-h">Weekly menu</h2>
+      <fieldset className="cal-grid" aria-label={`${monthLabel} calendar`}>
+        {HEAD.map((h) => <span key={h} className="cal-head" aria-hidden="true">{h}</span>)}
+        {Array.from({ length: leadBlanks }, (_, i) => <span key={`b${i}`} className="cal-blank" aria-hidden="true" />)}
+        {dates.map((date) => {
+          const protein = getRecipe(PROTEIN_BY_WEEKDAY[date.getDay()].recipe);
+          const key = dateKey(date);
+          const slotsDone = SLOTS.filter((s) => done[`${key}:${s.slot}`]).length;
+          const allDone = slotsDone === SLOTS.length;
+          const sel = isSameDay(date, selected);
+          const isToday = isSameDay(date, today);
+          return (
+            <button
+              key={key}
+              className={`cal-cell${sel ? ' sel' : ''}${allDone ? ' complete' : ''}${isToday ? ' today' : ''}`}
+              onClick={() => setSelected(date)}
+              aria-pressed={sel}
+              aria-label={`${date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, protein ${protein.name}, ${slotsDone} of ${SLOTS.length} meals done`}
+            >
+              <span className="cal-num">{date.getDate()}</span>
+              <span className="cal-emoji" aria-hidden="true">{protein.emoji}</span>
+              {slotsDone > 0 && <span className="cal-dot" aria-hidden="true">{allDone ? '✓' : slotsDone}</span>}
+            </button>
+          );
+        })}
+      </fieldset>
+
+      <DayDetail date={selected} />
+
+      <h2 className="section-h">Weekly menu (by week of month)</h2>
       <div className="week-grid">
         {WEEK_MENUS.map((w) => (
           <div key={w.index} className="card week-card">
@@ -119,33 +150,6 @@ export function Plan() {
           </div>
         ))}
       </div>
-
-      <h2 className="section-h">Calendar</h2>
-      <fieldset className="cal-grid" aria-label="30-day calendar">
-        {Array.from({ length: PLAN_DAYS }, (_, d) => {
-          const date = dateForDay(startISO, d);
-          const wd = date.getDay();
-          const protein = getRecipe(PROTEIN_BY_WEEKDAY[wd].recipe);
-          const slotsDone = SLOTS.filter((s) => done[`${d}:${s.slot}`]).length;
-          const allDone = slotsDone === SLOTS.length;
-          return (
-            <button
-              key={d}
-              className={`cal-cell${selected === d ? ' sel' : ''}${allDone ? ' complete' : ''}`}
-              onClick={() => setSelected(d)}
-              aria-pressed={selected === d}
-              aria-label={`${WEEKDAY_NAMES[wd]} ${date.getDate()} ${date.toLocaleDateString(undefined, { month: 'short' })} (day ${d + 1}), protein ${protein.name}, ${slotsDone} of ${SLOTS.length} meals done`}
-            >
-              <span className="cal-dow">{WEEKDAY_NAMES[wd]}</span>
-              <span className="cal-num">{date.getDate()}</span>
-              <span className="cal-emoji" aria-hidden="true">{protein.emoji}</span>
-              {slotsDone > 0 && <span className="cal-dot" aria-hidden="true">{allDone ? '✓' : slotsDone}</span>}
-            </button>
-          );
-        })}
-      </fieldset>
-
-      <DayDetail dayIndex={selected} />
     </main>
   );
 }

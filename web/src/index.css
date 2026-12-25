@@ -289,17 +289,29 @@ output.progress-line, output.notice { display: block; }
 .week-label { font-size: 12px; font-weight: 900; color: var(--accent-strong); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
 .week-line { font-size: 14px; font-weight: 700; display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 
+.cal-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0 14px; }
+.cal-month { font-size: 18px; font-weight: 900; color: var(--heading); margin: 0; font-family: 'Nunito', sans-serif; }
+.cal-nav-btn {
+  width: 40px; height: 40px; border: none; border-radius: 14px; background: var(--surface);
+  box-shadow: var(--clay-button); color: var(--accent-strong); font-size: 22px; font-weight: 900; line-height: 1;
+  display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+}
+.cal-nav-btn:hover { transform: translateY(-2px); }
+.cal-nav-btn:active { transform: scale(0.92); box-shadow: var(--clay-pressed); }
+
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; margin-bottom: 18px; }
+.cal-head { font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-dim); text-align: center; padding-bottom: 2px; }
+.cal-blank { aspect-ratio: 1; }
 .cal-cell {
   position: relative; aspect-ratio: 1; background: var(--card-bg); backdrop-filter: blur(10px); border: none;
   border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 1px; padding: 2px; color: var(--text); box-shadow: var(--clay-card); transition: all 0.25s;
+  gap: 2px; padding: 2px; color: var(--text); box-shadow: var(--clay-card); transition: all 0.25s;
 }
 .cal-cell:hover { transform: translateY(-3px); box-shadow: var(--clay-card-hover); }
 .cal-cell:active { transform: scale(0.94); box-shadow: var(--clay-pressed); }
+.cal-cell.today { background: rgba(124, 58, 237, 0.12); }
 .cal-cell.sel { box-shadow: var(--clay-card), inset 0 0 0 2.5px var(--accent); }
 .cal-cell.complete { background: rgba(16, 185, 129, 0.14); }
-.cal-dow { font-size: 9px; color: var(--text-dim); font-weight: 800; text-transform: uppercase; }
 .cal-num { font-size: 16px; font-weight: 900; color: var(--heading); line-height: 1; font-family: 'Nunito', sans-serif; }
 .cal-emoji { font-size: 13px; }
 .cal-dot { position: absolute; top: 4px; right: 5px; font-size: 9px; font-weight: 900; color: var(--good); }

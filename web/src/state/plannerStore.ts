@@ -1,6 +1,7 @@
 /**
  * Vitara planner state — persisted to localStorage (no server, fully offline).
- * Holds plan start date, per-day breakfast/snack choices, meal completion,
+ * Everything is keyed by real calendar date (YYYY-MM-DD), so the plan maps to
+ * the actual month. Holds per-day breakfast/snack choices, meal completion,
  * editable nutrition goals, and the grocery budget + price overrides.
  */
 import { create } from 'zustand';
@@ -13,14 +14,6 @@ import {
   type MealLocation,
 } from '../data/plan';
 
-function mostRecentMondayISO(): string {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  const diff = (d.getDay() + 6) % 7; // days since Monday
-  d.setDate(d.getDate() - diff);
-  return d.toISOString();
-}
-
 export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
 
 interface StoredChoice {
@@ -29,19 +22,17 @@ interface StoredChoice {
 }
 
 interface PlannerState {
-  startISO: string;
-  choices: Record<number, StoredChoice>;
-  done: Record<string, boolean>; // `${dayIndex}:${slot}`
+  choices: Record<string, StoredChoice>; // dateKey -> choice
+  done: Record<string, boolean>; // `${dateKey}:${slot}`
   calorieGoal: number;
   proteinGoal: number;
   budget: number;
   prices: Record<string, number>; // grocery line key -> ₹ override
   purchased: Record<string, boolean>;
 
-  setStartDate: (iso: string) => void;
-  setLocation: (dayIndex: number, loc: MealLocation) => void;
-  setFruit: (dayIndex: number, id: string) => void;
-  toggleDone: (dayIndex: number, slot: MealSlot) => void;
+  setLocation: (dateKey: string, loc: MealLocation) => void;
+  setFruit: (dateKey: string, id: string) => void;
+  toggleDone: (dateKey: string, slot: MealSlot) => void;
   setCalorieGoal: (v: number) => void;
   setProteinGoal: (v: number) => void;
   setBudget: (v: number) => void;
@@ -53,7 +44,6 @@ interface PlannerState {
 export const usePlanner = create<PlannerState>()(
   persist(
     (set) => ({
-      startISO: mostRecentMondayISO(),
       choices: {},
       done: {},
       calorieGoal: 1600,
@@ -62,14 +52,13 @@ export const usePlanner = create<PlannerState>()(
       prices: {},
       purchased: {},
 
-      setStartDate: (iso) => set({ startISO: iso }),
-      setLocation: (dayIndex, loc) =>
-        set((s) => ({ choices: { ...s.choices, [dayIndex]: { ...s.choices[dayIndex], location: loc } } })),
-      setFruit: (dayIndex, id) =>
-        set((s) => ({ choices: { ...s.choices, [dayIndex]: { ...s.choices[dayIndex], fruitId: id } } })),
-      toggleDone: (dayIndex, slot) =>
+      setLocation: (dateKey, loc) =>
+        set((s) => ({ choices: { ...s.choices, [dateKey]: { ...s.choices[dateKey], location: loc } } })),
+      setFruit: (dateKey, id) =>
+        set((s) => ({ choices: { ...s.choices, [dateKey]: { ...s.choices[dateKey], fruitId: id } } })),
+      toggleDone: (dateKey, slot) =>
         set((s) => {
-          const key = `${dayIndex}:${slot}`;
+          const key = `${dateKey}:${slot}`;
           return { done: { ...s.done, [key]: !s.done[key] } };
         }),
       setCalorieGoal: (v) => set({ calorieGoal: Math.max(0, v) }),
@@ -77,20 +66,16 @@ export const usePlanner = create<PlannerState>()(
       setBudget: (v) => set({ budget: Math.max(0, v) }),
       setPrice: (key, v) => set((s) => ({ prices: { ...s.prices, [key]: Math.max(0, v) } })),
       togglePurchased: (key) => set((s) => ({ purchased: { ...s.purchased, [key]: !s.purchased[key] } })),
-      resetPlan: () => set({ choices: {}, done: {}, startISO: mostRecentMondayISO() }),
+      resetPlan: () => set({ choices: {}, done: {} }),
     }),
-    { name: 'vitara-planner' },
+    { name: 'vitara-planner', version: 2 },
   ),
 );
 
-/** Resolve the full choice set for a day, filling in defaults. */
-export function resolveChoices(
-  stored: StoredChoice | undefined,
-  dayIndex: number,
-  startISO: string,
-): DayChoices {
+/** Resolve the full choice set for a date, filling in defaults. */
+export function resolveChoices(stored: StoredChoice | undefined, date: Date): DayChoices {
   return {
-    location: stored?.location ?? defaultLocationFor(startISO, dayIndex),
-    fruitId: stored?.fruitId ?? defaultFruitFor(dayIndex),
+    location: stored?.location ?? defaultLocationFor(date),
+    fruitId: stored?.fruitId ?? defaultFruitFor(date),
   };
 }

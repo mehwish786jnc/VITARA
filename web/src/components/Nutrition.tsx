@@ -1,55 +1,58 @@
 import { useMemo } from 'react';
 import {
   buildDayPlan,
+  dateKey,
   dayNutrition,
+  monthAnchor,
+  monthDates,
   type Nutrition,
-  PLAN_DAYS,
   roundNutrition,
 } from '../data/plan';
 import { resolveChoices, usePlanner } from '../state/plannerStore';
 import { Meter, ProgressRing, Sparkline } from './viz';
-import { todayIndex } from './Today';
 
 const EMPTY: Nutrition = { calories: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 };
 
 export function NutritionScreen() {
-  const startISO = usePlanner((s) => s.startISO);
   const choicesMap = usePlanner((s) => s.choices);
   const calorieGoal = usePlanner((s) => s.calorieGoal);
   const proteinGoal = usePlanner((s) => s.proteinGoal);
   const setCalorieGoal = usePlanner((s) => s.setCalorieGoal);
   const setProteinGoal = usePlanner((s) => s.setProteinGoal);
 
-  const { index } = todayIndex(startISO);
+  const today = new Date();
+  const monthName = today.toLocaleDateString(undefined, { month: 'long' });
+  const dates = useMemo(() => monthDates(monthAnchor(today)), [today.getFullYear(), today.getMonth()]);
 
   const perDay = useMemo(() => {
-    return Array.from({ length: PLAN_DAYS }, (_, d) => {
-      const plan = buildDayPlan(d, startISO, resolveChoices(choicesMap[d], d, startISO));
+    return dates.map((date) => {
+      const plan = buildDayPlan(date, resolveChoices(choicesMap[dateKey(date)], date));
       return dayNutrition(plan).total;
     });
-  }, [startISO, choicesMap]);
+  }, [dates, choicesMap]);
 
   const avg = useMemo(() => {
+    const n = perDay.length || 1;
     const sum = perDay.reduce<Nutrition>(
-      (a, n) => ({
-        calories: a.calories + n.calories,
-        protein: a.protein + n.protein,
-        carbs: a.carbs + n.carbs,
-        fat: a.fat + n.fat,
-        fibre: a.fibre + n.fibre,
+      (a, m) => ({
+        calories: a.calories + m.calories,
+        protein: a.protein + m.protein,
+        carbs: a.carbs + m.carbs,
+        fat: a.fat + m.fat,
+        fibre: a.fibre + m.fibre,
       }),
       { ...EMPTY },
     );
     return roundNutrition({
-      calories: sum.calories / PLAN_DAYS,
-      protein: sum.protein / PLAN_DAYS,
-      carbs: sum.carbs / PLAN_DAYS,
-      fat: sum.fat / PLAN_DAYS,
-      fibre: sum.fibre / PLAN_DAYS,
+      calories: sum.calories / n,
+      protein: sum.protein / n,
+      carbs: sum.carbs / n,
+      fat: sum.fat / n,
+      fibre: sum.fibre / n,
     });
   }, [perDay]);
 
-  const today = roundNutrition(perDay[index] ?? EMPTY);
+  const today0 = roundNutrition(perDay[today.getDate() - 1] ?? EMPTY);
   const calSeries = perDay.map((n) => n.calories);
 
   return (
@@ -86,28 +89,28 @@ export function NutritionScreen() {
       </section>
 
       <section className="card" aria-labelledby="today-h">
-        <h2 id="today-h" className="card-title">Today (Day {index + 1})</h2>
+        <h2 id="today-h" className="card-title">Today · {today.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</h2>
         <div className="nutri-row">
           <ProgressRing
-            value={today.calories}
+            value={today0.calories}
             max={calorieGoal}
             unit=" kcal"
             label="Calories today"
-            centerText={`${today.calories}`}
+            centerText={`${today0.calories}`}
             subText={`/ ${calorieGoal}`}
-            tone={today.calories > calorieGoal ? 'warn' : 'accent'}
+            tone={today0.calories > calorieGoal ? 'warn' : 'accent'}
           />
           <div className="meters">
-            <Meter label="Protein" value={today.protein} max={proteinGoal} valueText={`${today.protein} / ${proteinGoal} g`} />
-            <Meter label="Carbs" value={today.carbs} max={300} valueText={`${today.carbs} g`} />
-            <Meter label="Fat" value={today.fat} max={70} valueText={`${today.fat} g`} />
-            <Meter label="Fibre" value={today.fibre} max={38} valueText={`${today.fibre} g`} />
+            <Meter label="Protein" value={today0.protein} max={proteinGoal} valueText={`${today0.protein} / ${proteinGoal} g`} />
+            <Meter label="Carbs" value={today0.carbs} max={300} valueText={`${today0.carbs} g`} />
+            <Meter label="Fat" value={today0.fat} max={70} valueText={`${today0.fat} g`} />
+            <Meter label="Fibre" value={today0.fibre} max={38} valueText={`${today0.fibre} g`} />
           </div>
         </div>
       </section>
 
       <section className="card" aria-labelledby="avg-h">
-        <h2 id="avg-h" className="card-title">30-day daily average</h2>
+        <h2 id="avg-h" className="card-title">{monthName} daily average</h2>
         <div className="avg-row">
           <div className="avg-stat"><span className="avg-v">{avg.calories}</span><span className="avg-l">kcal</span></div>
           <div className="avg-stat"><span className="avg-v">{avg.protein}</span><span className="avg-l">protein g</span></div>
@@ -116,8 +119,8 @@ export function NutritionScreen() {
           <div className="avg-stat"><span className="avg-v">{avg.fibre}</span><span className="avg-l">fibre g</span></div>
         </div>
         <div className="spark-wrap">
-          <Sparkline values={calSeries} ariaLabel={`Daily calories across 30 days, averaging ${avg.calories} kcal`} width={320} height={56} />
-          <p className="sub">Daily calories across the 30-day plan</p>
+          <Sparkline values={calSeries} ariaLabel={`Daily calories across ${monthName}, averaging ${avg.calories} kcal`} width={320} height={56} />
+          <p className="sub">Daily calories across {monthName}</p>
         </div>
       </section>
 

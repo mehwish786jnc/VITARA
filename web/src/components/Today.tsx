@@ -1,4 +1,4 @@
-import { buildDayPlan, dayNutrition, type MealItem, type MealLocation, PLAN_DAYS, roundNutrition } from '../data/plan';
+import { buildDayPlan, dateKey, dayNutrition, type MealItem, type MealLocation, roundNutrition } from '../data/plan';
 import { getRecipe, SNACK_FRUIT_OPTIONS } from '../data/recipes';
 import { type MealSlot, resolveChoices, usePlanner } from '../state/plannerStore';
 import { MealList, mealKcal, mealProtein } from './MealList';
@@ -13,16 +13,6 @@ function greeting(): string {
   if (h < 12) return 'Good morning';
   if (h < 17) return 'Good afternoon';
   return 'Good evening';
-}
-
-/** How far today is into the plan; clamped to the 30-day window. */
-export function todayIndex(startISO: string): { index: number; inWindow: boolean } {
-  const start = new Date(startISO);
-  start.setHours(0, 0, 0, 0);
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const raw = Math.floor((now.getTime() - start.getTime()) / 86_400_000);
-  return { index: Math.max(0, Math.min(PLAN_DAYS - 1, raw)), inWindow: raw >= 0 && raw < PLAN_DAYS };
 }
 
 export function LocationToggle({
@@ -48,14 +38,14 @@ function MealCard({
   slot,
   title,
   items,
-  dayIndex,
+  dayKey,
 }: {
   readonly slot: MealSlot;
   readonly title: string;
   readonly items: MealItem[];
-  readonly dayIndex: number;
+  readonly dayKey: string;
 }) {
-  const done = usePlanner((s) => s.done[`${dayIndex}:${slot}`] ?? false);
+  const done = usePlanner((s) => s.done[`${dayKey}:${slot}`] ?? false);
   const toggleDone = usePlanner((s) => s.toggleDone);
 
   return (
@@ -65,7 +55,7 @@ function MealCard({
         <span className="meal-sum">{mealKcal(items)} kcal · {mealProtein(items)} g protein</span>
       </div>
       <MealList items={items} />
-      <button className={`done-btn${done ? ' on' : ''}`} onClick={() => toggleDone(dayIndex, slot)} aria-pressed={done}>
+      <button className={`done-btn${done ? ' on' : ''}`} onClick={() => toggleDone(dayKey, slot)} aria-pressed={done}>
         {done ? '✓ Completed' : 'Mark complete'}
       </button>
     </div>
@@ -75,7 +65,6 @@ function MealCard({
 const SLOTS: MealSlot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 
 export function Today() {
-  const startISO = usePlanner((s) => s.startISO);
   const choicesMap = usePlanner((s) => s.choices);
   const done = usePlanner((s) => s.done);
   const calorieGoal = usePlanner((s) => s.calorieGoal);
@@ -83,12 +72,13 @@ export function Today() {
   const setLocation = usePlanner((s) => s.setLocation);
   const setFruit = usePlanner((s) => s.setFruit);
 
-  const { index, inWindow } = todayIndex(startISO);
-  const choices = resolveChoices(choicesMap[index], index, startISO);
-  const plan = buildDayPlan(index, startISO, choices);
+  const today = new Date();
+  const key = dateKey(today);
+  const choices = resolveChoices(choicesMap[key], today);
+  const plan = buildDayPlan(today, choices);
   const nut = roundNutrition(dayNutrition(plan).total);
 
-  const completedCount = SLOTS.filter((s) => done[`${index}:${s}`]).length;
+  const completedCount = SLOTS.filter((s) => done[`${key}:${s}`]).length;
 
   return (
     <main className="screen" id="main">
@@ -98,13 +88,10 @@ export function Today() {
           <p className="greeting">{greeting()}</p>
           <h1 className="brand">Today</h1>
           <p className="tagline">
-            {fmtDate(plan.date)} · Day {index + 1} of {PLAN_DAYS} · {plan.week.label}
+            {fmtDate(plan.date)} · {plan.week.label}
           </p>
         </div>
       </header>
-      {!inWindow && (
-        <p className="notice">Today is outside your 30-day plan window — showing the nearest plan day. Set a new start date in Plan.</p>
-      )}
 
       <div className="dash-grid">
         {/* Left: the day's meals */}
@@ -113,10 +100,10 @@ export function Today() {
             <strong>{completedCount}/4</strong> meals completed · <strong>{nut.calories}</strong> kcal planned today
           </output>
           <h2 className="section-h" id="meals">Today’s meals</h2>
-          <MealCard slot="breakfast" title="Breakfast" items={[plan.breakfast]} dayIndex={index} />
-          <MealCard slot="lunch" title="Lunch" items={plan.lunch} dayIndex={index} />
-          <MealCard slot="snack" title="Evening snack" items={plan.snack} dayIndex={index} />
-          <MealCard slot="dinner" title="Dinner" items={plan.dinner} dayIndex={index} />
+          <MealCard slot="breakfast" title="Breakfast" items={[plan.breakfast]} dayKey={key} />
+          <MealCard slot="lunch" title="Lunch" items={plan.lunch} dayKey={key} />
+          <MealCard slot="snack" title="Evening snack" items={plan.snack} dayKey={key} />
+          <MealCard slot="dinner" title="Dinner" items={plan.dinner} dayKey={key} />
           <p className="footnote">
             Portions and calories are home-cook estimates, not medical advice. Everything is oil-free; protein dishes are dry.
             Your plan and tracking stay on this device.
@@ -127,7 +114,7 @@ export function Today() {
         <aside className="dash-side">
           <section className="card" aria-labelledby="loc-h">
             <h2 id="loc-h" className="card-title">Home or office today?</h2>
-            <LocationToggle location={choices.location} onChange={(l) => setLocation(index, l)} />
+            <LocationToggle location={choices.location} onChange={(l) => setLocation(key, l)} />
             <p className="sub">
               {choices.location === 'home'
                 ? 'Home: whey shake (30 g protein) at breakfast; fresh fruit as your evening snack.'
@@ -136,7 +123,7 @@ export function Today() {
             {choices.location === 'home' && (
               <label className="field" style={{ marginTop: 10 }}>
                 <span className="field-label">Evening fruit</span>
-                <select className="input" value={choices.fruitId} onChange={(e) => setFruit(index, e.target.value)}>
+                <select className="input" value={choices.fruitId} onChange={(e) => setFruit(key, e.target.value)}>
                   {SNACK_FRUIT_OPTIONS.map((id) => <option key={id} value={id}>{getRecipe(id).name}</option>)}
                 </select>
               </label>

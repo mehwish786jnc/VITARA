@@ -1,16 +1,18 @@
 import { useMemo } from 'react';
 import {
   buildGroceryList,
+  dateKey,
   GROCERY_GROUP_LABEL,
   GROCERY_GROUP_ORDER,
   type GroceryLine,
+  monthAnchor,
+  monthDates,
   proteinTally,
 } from '../data/plan';
 import { resolveChoices, usePlanner } from '../state/plannerStore';
 import { Meter } from './viz';
 
 export function Grocery() {
-  const startISO = usePlanner((s) => s.startISO);
   const choicesMap = usePlanner((s) => s.choices);
   const budget = usePlanner((s) => s.budget);
   const prices = usePlanner((s) => s.prices);
@@ -19,11 +21,15 @@ export function Grocery() {
   const setPrice = usePlanner((s) => s.setPrice);
   const togglePurchased = usePlanner((s) => s.togglePurchased);
 
+  const now = new Date();
+  const monthName = now.toLocaleDateString(undefined, { month: 'long' });
+  const dates = useMemo(() => monthDates(monthAnchor(now)), [now.getFullYear(), now.getMonth()]);
+
   const lines = useMemo(
-    () => buildGroceryList(startISO, (d) => resolveChoices(choicesMap[d], d, startISO)),
-    [startISO, choicesMap],
+    () => buildGroceryList(dates, (date) => resolveChoices(choicesMap[dateKey(date)], date)),
+    [dates, choicesMap],
   );
-  const tally = useMemo(() => proteinTally(startISO), [startISO]);
+  const tally = useMemo(() => proteinTally(dates), [dates]);
 
   const costOf = (l: GroceryLine) => prices[l.key] ?? l.estCost;
   const total = lines.reduce((sum, l) => sum + costOf(l), 0);
@@ -40,7 +46,7 @@ export function Grocery() {
     const text = byGroup
       .map((g) => `## ${g.label}\n` + g.items.map((l) => `- [${purchased[l.key] ? 'x' : ' '}] ${l.item} — ${l.quantityLabel} (≈₹${costOf(l)})`).join('\n'))
       .join('\n\n');
-    const blob = new Blob([`# Vitara — 30-day grocery list\n\n${text}\n\nEstimated total ≈ ₹${total} · Budget ₹${budget}\n`], { type: 'text/markdown' });
+    const blob = new Blob([`# Vitara — ${monthName} grocery list\n\n${text}\n\nEstimated total ≈ ₹${total} · Budget ₹${budget}\n`], { type: 'text/markdown' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -53,7 +59,7 @@ export function Grocery() {
     <main className="screen" id="main">
       <header>
         <h1 className="brand">Grocery &amp; Budget</h1>
-        <p className="tagline">Auto-calculated from your 30-day plan · prices are editable estimates</p>
+        <p className="tagline">Auto-calculated from your {monthName} plan · prices are editable estimates</p>
       </header>
 
       <section className="card" aria-labelledby="budget-h">
@@ -120,7 +126,7 @@ export function Grocery() {
       ))}
 
       <p className="footnote">
-        Quantities are summed from every recipe across all 30 days, using your breakfast and snack choices. Spice amounts are
+        Quantities are summed from every recipe across {monthName}, using your breakfast and snack choices. Spice amounts are
         small and shown as a combined estimate.
       </p>
     </main>

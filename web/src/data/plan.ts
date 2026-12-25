@@ -6,7 +6,6 @@
  * All quantities trace back to the recipe ingredient data.
  */
 import {
-  BREAKFAST_OPTIONS,
   getRecipe,
   type GroceryCategory,
   type Nutrition,
@@ -16,8 +15,39 @@ import {
 
 export type { Nutrition } from './recipes';
 
-export const PLAN_DAYS = 30;
-export const DAY_MS = 86_400_000;
+// ---------------------------------------------------------------------------
+// Calendar-month helpers — the plan is anchored to real calendar months.
+// ---------------------------------------------------------------------------
+
+export function daysInMonth(year: number, month: number): number {
+  return new Date(year, month + 1, 0).getDate();
+}
+
+/** First day (local midnight) of the month that `date` falls in. */
+export function monthAnchor(date: Date = new Date()): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+/** Shift a month anchor by whole months (keeps day = 1). */
+export function addMonths(anchor: Date, delta: number): Date {
+  return new Date(anchor.getFullYear(), anchor.getMonth() + delta, 1);
+}
+
+/** Every real date (local midnight) in the anchor's month, 1 → last day. */
+export function monthDates(anchor: Date): Date[] {
+  const n = daysInMonth(anchor.getFullYear(), anchor.getMonth());
+  return Array.from({ length: n }, (_, i) => new Date(anchor.getFullYear(), anchor.getMonth(), i + 1));
+}
+
+/** Stable per-date storage key, e.g. "2026-12-21". */
+export function dateKey(date: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
+}
+
+export function isSameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
 
 export interface WeekMenu {
   index: number;
@@ -56,7 +86,7 @@ export interface MealItem {
 export type MealLocation = 'home' | 'office';
 
 export interface DayPlan {
-  dayIndex: number; // 0..29
+  dateKey: string;
   date: Date;
   weekday: number;
   week: WeekMenu;
@@ -67,28 +97,10 @@ export interface DayPlan {
   dinner: MealItem[];
 }
 
-export function weekForDay(dayIndex: number): WeekMenu {
-  return WEEK_MENUS[Math.min(Math.floor(dayIndex / 7), WEEK_MENUS.length - 1)];
-}
-
-export function dateForDay(startISO: string, dayIndex: number): Date {
-  const start = new Date(startISO);
-  // Build from local Y/M/D so the day-of-month is correct in the user's timezone
-  // and month/year roll over automatically (Date normalises day overflow).
-  return new Date(start.getFullYear(), start.getMonth(), start.getDate() + dayIndex);
-}
-
-/** startISO -> "YYYY-MM-DD" in local time, for a <input type="date"> value. */
-export function toDateInputValue(startISO: string): string {
-  const d = new Date(startISO);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-/** "YYYY-MM-DD" from a date input -> ISO string anchored at local midnight. */
-export function dateInputToISO(value: string): string {
-  const [y, m, d] = value.split('-').map(Number);
-  return new Date(y, m - 1, d).toISOString();
+/** Weekly dal + vegetable for a date, by week of its month (1–7 → week 1, 8–14 → week 2, …). */
+export function weekOfMonth(date: Date): WeekMenu {
+  const idx = Math.min(Math.floor((date.getDate() - 1) / 7), WEEK_MENUS.length - 1);
+  return WEEK_MENUS[idx];
 }
 
 export interface DayChoices {
@@ -96,24 +108,19 @@ export interface DayChoices {
   fruitId: string;
 }
 
-export function defaultBreakfastFor(dayIndex: number): string {
-  return BREAKFAST_OPTIONS[dayIndex % BREAKFAST_OPTIONS.length];
-}
-
-export function defaultFruitFor(dayIndex: number): string {
-  return SNACK_FRUIT_OPTIONS[dayIndex % SNACK_FRUIT_OPTIONS.length];
+export function defaultFruitFor(date: Date): string {
+  return SNACK_FRUIT_OPTIONS[(date.getDate() - 1) % SNACK_FRUIT_OPTIONS.length];
 }
 
 /** Office on weekdays (Mon–Fri), home on weekends — editable per day. */
-export function defaultLocationFor(startISO: string, dayIndex: number): MealLocation {
-  const wd = dateForDay(startISO, dayIndex).getDay();
+export function defaultLocationFor(date: Date): MealLocation {
+  const wd = date.getDay();
   return wd >= 1 && wd <= 5 ? 'office' : 'home';
 }
 
-export function buildDayPlan(dayIndex: number, startISO: string, choices: DayChoices): DayPlan {
-  const date = dateForDay(startISO, dayIndex);
+export function buildDayPlan(date: Date, choices: DayChoices): DayPlan {
   const weekday = date.getDay();
-  const week = weekForDay(dayIndex);
+  const week = weekOfMonth(date);
   const protein = PROTEIN_BY_WEEKDAY[weekday];
   const atHome = choices.location === 'home';
 
@@ -129,7 +136,7 @@ export function buildDayPlan(dayIndex: number, startISO: string, choices: DayCho
     : [{ recipeId: 'bf-whey', servings: 1, note: 'Office · whey (30 g protein)' }];
 
   return {
-    dayIndex,
+    dateKey: dateKey(date),
     date,
     weekday,
     week,
@@ -289,10 +296,10 @@ export const GROCERY_GROUP_LABEL: Record<GroceryCategory, string> = {
 };
 
 /**
- * Build the whole-plan grocery list by walking all 30 days with the user's
- * actual breakfast/snack choices, summing ingredient quantities.
+ * Build the month's grocery list by walking every date in the month with the
+ * user's actual breakfast/snack choices, summing ingredient quantities.
  */
-export function buildGroceryList(startISO: string, choicesFor: (dayIndex: number) => DayChoices): GroceryLine[] {
+export function buildGroceryList(dates: Date[], choicesFor: (date: Date) => DayChoices): GroceryLine[] {
   const acc = new Map<string, GroceryLine>();
 
   const addItems = (items: MealItem[]) => {
@@ -319,8 +326,8 @@ export function buildGroceryList(startISO: string, choicesFor: (dayIndex: number
     }
   };
 
-  for (let d = 0; d < PLAN_DAYS; d++) {
-    const plan = buildDayPlan(d, startISO, choicesFor(d));
+  for (const date of dates) {
+    const plan = buildDayPlan(date, choicesFor(date));
     addItems([plan.breakfast]);
     addItems(plan.lunch);
     addItems(plan.snack);
@@ -340,12 +347,11 @@ export function buildGroceryList(startISO: string, choicesFor: (dayIndex: number
   return lines;
 }
 
-/** Monthly protein tally straight from the schedule for the actual calendar. */
-export function proteinTally(startISO: string): { label: string; count: number }[] {
+/** Protein tally for a set of dates, straight from the weekday schedule. */
+export function proteinTally(dates: Date[]): { label: string; count: number }[] {
   const counts = new Map<string, number>();
-  for (let d = 0; d < PLAN_DAYS; d++) {
-    const wd = dateForDay(startISO, d).getDay();
-    const p = PROTEIN_BY_WEEKDAY[wd];
+  for (const date of dates) {
+    const p = PROTEIN_BY_WEEKDAY[date.getDay()];
     counts.set(p.label, (counts.get(p.label) ?? 0) + 1);
   }
   return [...counts.entries()].map(([label, count]) => ({ label, count }));
